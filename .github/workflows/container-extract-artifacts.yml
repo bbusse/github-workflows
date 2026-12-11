@@ -39,9 +39,14 @@ on:
         required: false
         default: false
         type: boolean
+      runner:
+        description: Runner label to extract on, overrides use_arm_runner. Empty picks ubuntu-latest or ubuntu-24.04-arm
+        required: false
+        default: ''
+        type: string
     secrets:
       GH_TOKEN:
-        description: Token for checking statuses
+        description: Token for checking statuses and, on Forgejo, for the registry login
         required: true
 
 permissions:
@@ -63,12 +68,24 @@ jobs:
     name: Extract ${{ matrix.artifact.name }}
     needs: wait-for-container
     if: ${{ !failure() && !cancelled() }}
-    runs-on: ${{ inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner || (inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     strategy:
       fail-fast: false
       matrix:
         artifact: ${{ fromJson(inputs.artifacts) }}
     steps:
+      # A Forgejo instance's registry serves its packages to logged in users
+      # only, unless the owner is public
+      - name: Log in to the Forgejo registry
+        if: ${{ github.server_url != 'https://github.com' }}
+        env:
+          IMAGE: ${{ inputs.image }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -eu
+          printf '%s' "$REGISTRY_TOKEN" | podman login "${IMAGE%%/*}" -u "$REGISTRY_USER" --password-stdin
+
       - name: Extract ${{ matrix.artifact.name }} from build container
         env:
           IMAGE: ${{ inputs.image }}
