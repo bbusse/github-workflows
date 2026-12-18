@@ -23,7 +23,9 @@ on:
         default: gentoo-stage4
         type: string
       registry:
-        description: Container registry (e.g., ghcr.io/bbusse)
+        description: >-
+          Container registry (e.g., ghcr.io/bbusse). The stage4 builds on the
+          registry's gentoo-stage3-<arch> and seeds from its last stage4
         required: true
         type: string
       tag:
@@ -36,6 +38,11 @@ on:
         required: false
         default: false
         type: boolean
+      runner:
+        description: Runner label to build on, overrides use_arm_runner. Empty picks ubuntu-latest or ubuntu-24.04-arm
+        required: false
+        default: ''
+        type: string
     secrets:
       GHCR_TOKEN:
         description: Token for pushing to container registry
@@ -48,9 +55,12 @@ permissions:
 jobs:
   build-stage4:
     name: Build Stage4 ${{ inputs.flavour }} (${{ inputs.arch }})
-    runs-on: ${{ inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner || (inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     steps:
+      # It deletes the toolchains GitHub's images carry, a self-hosted
+      # runner's host keeps its own
       - name: Aggressive cleanup
+        if: ${{ github.server_url == 'https://github.com' }}
         uses: bbusse/github-workflows/.github/actions/aggressive-cleanup@dev
 
       - name: Install image-builder
@@ -70,10 +80,13 @@ jobs:
           # builds main's Containerfile/emerge.sh regardless of which
           # branch actually triggered this workflow
           GENTOO_BUILD_REF: ${{ github.ref_name }}
+          GENTOO_REGISTRY: ${{ inputs.registry }}
+        # Logged in before the build: a Forgejo registry serves the stage3
+        # to logged in users only, unless the owner is public
         run: |
           set -eu
+          echo "$GHCR_TOKEN" | podman login "${REGISTRY%%/*}" -u "$GITHUB_ACTOR" --password-stdin
           image-builder build "gentoo-${FLAVOUR}" "$ARCH"
-          echo "$GHCR_TOKEN" | podman login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
           podman tag "$IMAGE_LOCAL" "$IMAGE_REMOTE"
           podman push "$IMAGE_REMOTE"
 

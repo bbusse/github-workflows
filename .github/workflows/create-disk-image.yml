@@ -18,6 +18,19 @@ on:
         required: false
         default: false
         type: boolean
+      runner:
+        description: Runner label to build on, overrides use_arm_runner. Empty picks ubuntu-latest or ubuntu-24.04-arm
+        required: false
+        default: ''
+        type: string
+      registry:
+        description: >-
+          Registry of gentoo-build's images: the Gentoo slots take its
+          gentoo-stage3-<arch> and the stage4 tarball of its
+          gentoo-stage4-<flavour>-<arch>. Empty leaves image-builder's own
+        required: false
+        default: ''
+        type: string
       verify_fs:
         description: Fail the build if a filesystem consistency check fails
         required: false
@@ -102,6 +115,10 @@ on:
         required: false
         default: ''
         type: string
+    secrets:
+      REGISTRY_TOKEN:
+        description: Token for the registry login on Forgejo
+        required: false
 
 permissions:
   contents: read
@@ -109,7 +126,7 @@ permissions:
 jobs:
   create-image:
     name: Create image (${{ inputs.arch }})
-    runs-on: ${{ inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner || (inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     steps:
       - name: Wait for job
         if: ${{ github.event_name != 'workflow_dispatch' && inputs.wait_for_job != '' }}
@@ -135,7 +152,10 @@ jobs:
           fi
           echo "target=$TARGET" >> "$GITHUB_OUTPUT"
 
+      # It deletes the toolchains GitHub's images carry, a self-hosted
+      # runner's host keeps its own
       - name: Aggressive cleanup
+        if: ${{ github.server_url == 'https://github.com' }}
         uses: bbusse/github-workflows/.github/actions/aggressive-cleanup@dev
 
       - name: Checkout repository
@@ -148,6 +168,19 @@ jobs:
       - name: Install cpio
         if: ${{ inputs.u_root_commands != '' }}
         run: command -v cpio >/dev/null || sudo apt-get install -y cpio
+
+      # image-builder create runs as root, so root logs in. A Forgejo
+      # registry serves its packages to logged in users only, unless the
+      # owner is public
+      - name: Log in to the Forgejo registry
+        if: ${{ github.server_url != 'https://github.com' && inputs.registry != '' }}
+        env:
+          REGISTRY: ${{ inputs.registry }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          set -eu
+          printf '%s' "$REGISTRY_TOKEN" | sudo podman login "${REGISTRY%%/*}" -u "$REGISTRY_USER" --password-stdin
 
       - name: Build
         env:
@@ -164,6 +197,7 @@ jobs:
           PROVISION_PINNED_PUBKEY: ${{ inputs.provision_pinned_pubkey }}
           TARGET: ${{ steps.resolve.outputs.target }}
           ARCH: ${{ inputs.arch }}
+          GENTOO_REGISTRY: ${{ inputs.registry }}
         run: |
           set -eu
           image-builder create "$TARGET" "$ARCH"

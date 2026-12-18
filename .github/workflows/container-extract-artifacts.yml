@@ -53,12 +53,14 @@ permissions:
   contents: write
 
 jobs:
+  # Runs even with nothing to wait for: Forgejo skips the extract job when
+  # this one is skipped, its if notwithstanding
   wait-for-container:
     name: Wait for container
-    if: ${{ inputs.wait_for_job != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || (inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     steps:
       - name: Wait for container release
+        if: ${{ inputs.wait_for_job != '' }}
         uses: bbusse/github-workflows/.github/actions/wait-for-checks@dev
         with:
           check_regexp: ${{ inputs.wait_for_job }}
