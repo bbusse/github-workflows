@@ -78,9 +78,10 @@ jobs:
           ARCH: ${{ inputs.arch }}
           GENTOO_OVERLAYS: ${{ inputs.overlays }}
           # image-builder's build_gentoo_stage4() clones gentoo-build
-          # itself via a plain URL with no ref - without this it always
-          # builds main's Containerfile/emerge.sh regardless of which
-          # branch actually triggered this workflow
+          # itself - without these it always builds GitHub's main
+          # Containerfile/emerge.sh, whichever forge and branch triggered
+          # this workflow
+          GENTOO_BUILD_URL: ${{ github.server_url }}/${{ github.repository }}
           GENTOO_BUILD_REF: ${{ github.ref_name }}
           GENTOO_REGISTRY: ${{ inputs.registry }}
         # Logged in before the build: a Forgejo registry serves the stage3
@@ -88,6 +89,12 @@ jobs:
         run: |
           set -eu
           echo "$GHCR_TOKEN" | podman login "${REGISTRY%%/*}" -u "$GITHUB_ACTOR" --password-stdin
+          # The clone takes the job's token, a Forgejo repository may be
+          # private. Scoped to the run's forge, other clones go without it
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader"
+          GIT_CONFIG_VALUE_0="Authorization: basic $(printf 'x-access-token:%s' "$GHCR_TOKEN" | base64 | tr -d '\n')"
+          export GIT_CONFIG_VALUE_0
           image-builder build "gentoo-${FLAVOUR}" "$ARCH"
           podman tag "$IMAGE_LOCAL" "$IMAGE_REMOTE"
           podman push "$IMAGE_REMOTE"
