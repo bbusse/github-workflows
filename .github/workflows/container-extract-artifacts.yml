@@ -83,7 +83,9 @@ jobs:
         env:
           IMAGE: ${{ inputs.image }}
           REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_TOKEN: ${{ secrets.GH_TOKEN }}
+          # On Forgejo a secret the caller maps from its GITHUB_TOKEN arrives
+          # empty, the job's own token stands in
+          REGISTRY_TOKEN: ${{ secrets.GH_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           printf '%s' "$REGISTRY_TOKEN" | podman login "${IMAGE%%/*}" -u "$REGISTRY_USER" --password-stdin

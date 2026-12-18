@@ -184,7 +184,9 @@ jobs:
         env:
           REGISTRY: ${{ inputs.registry }}
           REGISTRY_USER: ${{ github.actor }}
-          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          # On Forgejo a secret the caller maps from its GITHUB_TOKEN arrives
+          # empty, the job's own token stands in
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           printf '%s' "$REGISTRY_TOKEN" | sudo podman login "${REGISTRY%%/*}" -u "$REGISTRY_USER" --password-stdin

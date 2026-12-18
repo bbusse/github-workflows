@@ -63,7 +63,9 @@ jobs:
           IMAGE_LOCAL: ${{ inputs.image_name }}
           IMAGE_REMOTE: ${{ inputs.registry }}/${{ inputs.image_name }}-${{ inputs.arch }}:${{ inputs.tag }}
           REGISTRY: ${{ inputs.registry }}
-          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          # On Forgejo a secret the caller maps from its GITHUB_TOKEN arrives
+          # empty, the job's own token stands in
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
           ARCH: ${{ inputs.arch }}
         run: |
           set -eu
