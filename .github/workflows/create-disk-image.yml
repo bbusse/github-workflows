@@ -31,6 +31,13 @@ on:
         required: false
         default: ''
         type: string
+      u_root_registry:
+        description: >-
+          Registry of u-root-build's images, u-root takes the initramfs of its
+          u-root-<arch>. Empty leaves image-builder's own
+        required: false
+        default: ''
+        type: string
       verify_fs:
         description: Fail the build if a filesystem consistency check fails
         required: false
@@ -198,6 +205,7 @@ jobs:
           TARGET: ${{ steps.resolve.outputs.target }}
           ARCH: ${{ inputs.arch }}
           GENTOO_REGISTRY: ${{ inputs.registry }}
+          U_ROOT_REGISTRY: ${{ inputs.u_root_registry }}
         run: |
           set -eu
           image-builder create "$TARGET" "$ARCH"

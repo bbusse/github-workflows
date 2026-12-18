@@ -11,6 +11,11 @@ on:
         description: Binary name, and prefix of the uploaded <artifact_name>-freebsd-amd64.tar.xz
         required: true
         type: string
+      working_directory:
+        description: Directory (relative to the checked-out repository) containing the Go package to build
+        required: false
+        default: .
+        type: string
       go_version:
         description: Go toolchain version
         required: false
@@ -42,6 +47,7 @@ jobs:
           version: ${{ inputs.go_version }}
 
       - name: Build
+        working-directory: ${{ inputs.working_directory }}
         env:
           GOOS: freebsd
           GOARCH: amd64
@@ -59,4 +65,4 @@ jobs:
         uses: bbusse/github-workflows/.github/actions/upload-artifact@dev
         with:
           name: ${{ inputs.artifact_name }}-freebsd-amd64.tar.xz
-          path: ${{ inputs.artifact_name }}-freebsd-amd64.tar.xz
+          path: ${{ inputs.working_directory }}/${{ inputs.artifact_name }}-freebsd-amd64.tar.xz

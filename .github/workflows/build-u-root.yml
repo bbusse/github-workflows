@@ -27,6 +27,11 @@ on:
         required: false
         default: false
         type: boolean
+      runner:
+        description: Runner label, overrides use_arm_runner. For a self-hosted runner, e.g. riscv64
+        required: false
+        default: ''
+        type: string
     secrets:
       GHCR_TOKEN:
         description: Token for pushing to container registry
@@ -39,9 +44,12 @@ permissions:
 jobs:
   build-u-root:
     name: Build u-root (${{ inputs.arch }})
-    runs-on: ${{ inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    runs-on: ${{ inputs.runner || (inputs.use_arm_runner && 'ubuntu-24.04-arm' || 'ubuntu-latest') }}
     steps:
+      # It deletes the toolchains GitHub's images carry, a self-hosted
+      # runner's host keeps its own
       - name: Aggressive cleanup
+        if: ${{ github.server_url == 'https://github.com' }}
         uses: bbusse/github-workflows/.github/actions/aggressive-cleanup@dev
 
       - name: Checkout repository
@@ -60,7 +68,7 @@ jobs:
         run: |
           set -eu
           image-builder build u-root "$ARCH"
-          echo "$GHCR_TOKEN" | podman login "$REGISTRY" -u "$GITHUB_ACTOR" --password-stdin
+          echo "$GHCR_TOKEN" | podman login "${REGISTRY%%/*}" -u "$GITHUB_ACTOR" --password-stdin
           podman tag "$IMAGE_LOCAL" "$IMAGE_REMOTE"
           podman push "$IMAGE_REMOTE"
 
