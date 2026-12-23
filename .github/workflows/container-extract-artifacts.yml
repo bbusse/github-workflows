@@ -98,7 +98,8 @@ jobs:
           PLATFORM: ${{ matrix.artifact.platform }}
         run: |
           set -eu
-          c="$(podman create --platform "${PLATFORM:-linux/amd64}" "$IMAGE")"
+          # The image may have no command, create needs one but never runs it
+          c="$(podman create --platform "${PLATFORM:-linux/amd64}" "$IMAGE" none)"
           trap 'podman rm "$c" >/dev/null' EXIT
           podman cp "$c:/$SRC" "$DEST"
 
