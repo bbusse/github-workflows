@@ -17,3 +17,12 @@ runs:
         docker system prune -af || true
         docker builder prune -af || true
         df -h
+
+    # image-builder needs /dev/loop0, GitHub's Ubuntu 26.04 image has its
+    # snaps mounted there
+    - name: Unmount the snaps
+      shell: bash
+      run: |
+        sudo systemctl stop snapd.socket snapd.service || true
+        { findmnt -rno TARGET -t squashfs || true; } | xargs -r sudo umount
+        losetup -l
